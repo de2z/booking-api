@@ -1,0 +1,55 @@
+name: CI
+
+on: 
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.15.0
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        ports: ["5432:5432"]
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: booking_api
+        options: >-
+          --health-cmd "pg_isready -U app -d booking_api" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      DB_NAME: booking_api
+      DB_USERNAME: app
+      DB_PASSWORD: app
+      DB_SSLMODE: disable
+      GOOSE_DRIVER: postgres
+      GOOSE_DBSTRING: host=localhost port=5432 user=app password=app dbname=booking_api sslmode=disable
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Migrate up
+        run: go run github.com/pressly/goose/v3/cmd/goose@v3.22.0 -dir migrations up
+      - name: Migrate reset (test Down)
+        run: go run github.com/pressly/goose/v3/cmd/goose@v3.22.0 -dir migrations reset
+      - name: Migrate up again
+        run: go run github.com/pressly/goose/v3/cmd/goose@v3.22.0 -dir migrations up
+
+      - name: Vet
+        run: go vet ./...
+      - name: Test
+        run: go test -race -count=1 ./...

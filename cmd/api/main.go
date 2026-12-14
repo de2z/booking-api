@@ -1,0 +1,102 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"net"
+	"os"
+	"os/signal"
+	"syscall"
+
+	"github.com/de2z/booking-api/core/config"
+	"github.com/de2z/booking-api/core/database"
+	"github.com/de2z/booking-api/core/httpserver"
+	"github.com/de2z/booking-api/core/logger"
+	"github.com/de2z/booking-api/internal/handler"
+	"github.com/de2z/booking-api/internal/router"
+	"github.com/gin-gonic/gin"
+)
+
+func main() {
+
+	if err := run(); err != nil {
+		slog.Error("application failed", "error", err)
+		os.Exit(1)
+	}
+
+}
+
+func run() error {
+	cfg, err := config.Load()
+
+	if err != nil {
+		return fmt.Errorf("load config: %w", err)
+	}
+
+	if cfg.App.Env != "development" {
+		gin.SetMode(gin.ReleaseMode)
+	}
+
+	log := logger.New(os.Stdout, logger.Options{
+		Level:   cfg.Log.Level,
+		Format:  cfg.Log.Format,
+		AppName: cfg.App.Name,
+		Env:     cfg.App.Env,
+	})
+
+	slog.SetDefault(log)
+
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+
+	defer stop()
+
+	pool, err := database.Connect(ctx, database.Options{
+		Host:           cfg.DB.Host,
+		Port:           cfg.DB.Port,
+		Name:           cfg.DB.Name,
+		User:           cfg.DB.Username,
+		Password:       cfg.DB.Password,
+		SSLMode:        cfg.DB.SSLMode,
+		MaxConns:       cfg.DB.MaxConns,
+		ConnectTimeout: cfg.DB.ConnectTimeout,
+	})
+
+	if err != nil {
+		return fmt.Errorf("connect database: %w", err)
+	}
+
+	defer pool.Close()
+
+	log.Info("database connected", "host", cfg.DB.Host, "name", cfg.DB.Name)
+
+	handlerHealth := handler.NewHealthHandler(pool)
+
+	r, err := router.New(router.Options{
+		TrustedProxies: cfg.HTTP.TrustedProxies,
+		Health:         handlerHealth,
+		Logger:         log,
+	})
+
+	if err != nil {
+		return fmt.Errorf("build router: %w", err)
+	}
+
+	srv := httpserver.New(httpserver.Options{
+		Addr:              net.JoinHostPort("", cfg.HTTP.Port),
+		Handler:           r,
+		ReadTimeout:       cfg.HTTP.ReadTimeout,
+		ReadHeaderTimeout: cfg.HTTP.ReadHeaderTimeout,
+		WriteTimeout:      cfg.HTTP.WriteTimeout,
+		IdleTimeout:       cfg.HTTP.IdleTimeout,
+		MaxHeaderBytes:    cfg.HTTP.MaxHeaderBytes,
+		ShutdownTimeout:   cfg.Shutdown.Period,
+		HardPeriod:        cfg.Shutdown.HardPeriod,
+		DrainDelay:        cfg.Shutdown.DrainDelay,
+		Logger:            log,
+		OnShutdown:        handlerHealth.MarkShuttingDown,
+	})
+
+	return srv.Run(ctx)
+
+}
