@@ -14,6 +14,7 @@ import (
 	"github.com/de2z/booking-api/core/httpserver"
 	"github.com/de2z/booking-api/core/logger"
 	"github.com/de2z/booking-api/internal/handler"
+	"github.com/de2z/booking-api/internal/product"
 	"github.com/de2z/booking-api/internal/router"
 	"github.com/gin-gonic/gin"
 )
@@ -71,10 +72,14 @@ func run() error {
 	log.Info("database connected", "host", cfg.DB.Host, "name", cfg.DB.Name)
 
 	handlerHealth := handler.NewHealthHandler(pool)
+	repoProduct := product.NewRepository(pool)
+	svcProduct := product.NewService(repoProduct)
+	handlerProduct := handler.NewProductHandler(svcProduct)
 
 	r, err := router.New(router.Options{
 		TrustedProxies: cfg.HTTP.TrustedProxies,
 		Health:         handlerHealth,
+		Product:        handlerProduct,
 		Logger:         log,
 	})
 

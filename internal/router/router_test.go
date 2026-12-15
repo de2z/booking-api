@@ -17,6 +17,7 @@ func TestNew_HealthzRoute(t *testing.T) {
 	r, err := New(Options{
 		TrustedProxies: nil,
 		Health:         handler.NewHealthHandler(nil),
+		Product:        handler.NewProductHandler(nil),
 	})
 
 	if err != nil {
@@ -36,6 +37,7 @@ func TestNew_ReadyzRoute(t *testing.T) {
 	r, err := New(Options{
 		TrustedProxies: nil,
 		Health:         handler.NewHealthHandler(nil),
+		Product:        handler.NewProductHandler(nil),
 	})
 
 	if err != nil {
@@ -55,6 +57,7 @@ func TestNew_UnknownRoute(t *testing.T) {
 	r, err := New(Options{
 		TrustedProxies: nil,
 		Health:         handler.NewHealthHandler(nil),
+		Product:        handler.NewProductHandler(nil),
 	})
 
 	if err != nil {
@@ -89,6 +92,7 @@ func TestNew_InvalidTrustedProxy(t *testing.T) {
 	_, err := New(Options{
 		TrustedProxies: []string{"invalid"},
 		Health:         handler.NewHealthHandler(nil),
+		Product:        handler.NewProductHandler(nil),
 	})
 
 	if err == nil {
@@ -117,6 +121,7 @@ func TestNew_SetsRequestIDHeader(t *testing.T) {
 	r, err := New(Options{
 		TrustedProxies: nil,
 		Health:         handler.NewHealthHandler(nil),
+		Product:        handler.NewProductHandler(nil),
 	})
 
 	if err != nil {
@@ -134,7 +139,8 @@ func TestNew_SetsRequestIDHeader(t *testing.T) {
 
 func TestNew_PanicResponse500(t *testing.T) {
 	r, err := New(Options{
-		Health: handler.NewHealthHandler(nil),
+		Health:  handler.NewHealthHandler(nil),
+		Product: handler.NewProductHandler(nil),
 	})
 
 	if err != nil {
@@ -174,4 +180,22 @@ func TestNew_PanicResponse500(t *testing.T) {
 		t.Errorf("code got = %d, want = %d", w.Code, http.StatusInternalServerError)
 	}
 
+}
+
+func TestNew_NilProduct(t *testing.T) {
+	r, err := New(Options{
+		TrustedProxies: nil,
+		Product:        nil,
+		Health:         handler.NewHealthHandler(nil),
+	})
+
+	if err == nil {
+		t.Fatal("New() error = nil, want error for nil product handler")
+	}
+	if !strings.Contains(err.Error(), "product handler") {
+		t.Errorf("New() error = %v, want mention of product handler", err)
+	}
+	if r != nil {
+		t.Errorf("New() router = %v, want nil", r)
+	}
 }

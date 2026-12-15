@@ -70,7 +70,7 @@ func TestService_Create_Invalid(t *testing.T) {
 			}
 
 			if !strings.Contains(err.Error(), test.wantMsg) {
-				t.Errorf("errorMsg = %s, want = %s", err.Error(), test.wantMsg)
+				t.Errorf("errorMsg = %q, want = %q", err.Error(), test.wantMsg)
 			}
 
 			if store.createCalls != 0 {
@@ -94,11 +94,11 @@ func TestService_Create_Valid(t *testing.T) {
 	}
 
 	if created.SKU != "sku-1" {
-		t.Errorf("sku = %s, want = %s", created.SKU, "sku-1")
+		t.Errorf("sku = %q, want = %q", created.SKU, "sku-1")
 	}
 
 	if created.Name != "indomie" {
-		t.Errorf("name = %s, want = %s", created.Name, "indomie")
+		t.Errorf("name = %q, want = %q", created.Name, "indomie")
 	}
 
 	if created.Price != valid.Price {
@@ -126,6 +126,6 @@ func TestService_Get_InvalidID(t *testing.T) {
 	}
 
 	if !strings.Contains(err.Error(), errWant) {
-		t.Errorf("errorMsg = %s, want = %s", err.Error(), errWant)
+		t.Errorf("errorMsg = %q, want = %q", err.Error(), errWant)
 	}
 }
