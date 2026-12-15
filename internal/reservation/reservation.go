@@ -26,3 +26,4 @@ type Reservation struct {
 var ErrNotFound = errors.New("reservation not found")
 var ErrProductNotFound = errors.New("product not found")
 var ErrInsufficientStock = errors.New("insufficient stock")
+var ErrInvalidInput = errors.New("invalid input")

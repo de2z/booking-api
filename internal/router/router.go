@@ -16,6 +16,7 @@ type Options struct {
 	TrustedProxies []string
 	Health         *handler.HealthHandler
 	Product        *handler.ProductHandler
+	Reservation    *handler.ReservationHandler
 	Logger         *slog.Logger
 }
 
@@ -28,6 +29,10 @@ func New(opts Options) (*gin.Engine, error) {
 
 	if opts.Product == nil {
 		return nil, fmt.Errorf("router: product handler is required")
+	}
+
+	if opts.Reservation == nil {
+		return nil, fmt.Errorf("router: reservation handler is required")
 	}
 
 	route.Use(middleware.RequestID(), middleware.Logger(opts.Logger, "/healthz", "/readyz"), gin.CustomRecovery(func(c *gin.Context, err any) {
@@ -47,6 +52,10 @@ func New(opts Options) (*gin.Engine, error) {
 	pRoute.GET("", opts.Product.List)
 	pRoute.POST("", opts.Product.Create)
 	pRoute.GET("/:id", opts.Product.GetByID)
+
+	// reservation
+	resvRoute := route.Group("/reservations")
+	resvRoute.POST("", opts.Reservation.Create)
 
 	err := route.SetTrustedProxies(opts.TrustedProxies)
 

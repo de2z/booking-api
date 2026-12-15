@@ -18,6 +18,7 @@ func TestNew_HealthzRoute(t *testing.T) {
 		TrustedProxies: nil,
 		Health:         handler.NewHealthHandler(nil),
 		Product:        handler.NewProductHandler(nil),
+		Reservation:    handler.NewReservationHandler(nil),
 	})
 
 	if err != nil {
@@ -38,6 +39,7 @@ func TestNew_ReadyzRoute(t *testing.T) {
 		TrustedProxies: nil,
 		Health:         handler.NewHealthHandler(nil),
 		Product:        handler.NewProductHandler(nil),
+		Reservation:    handler.NewReservationHandler(nil),
 	})
 
 	if err != nil {
@@ -58,6 +60,7 @@ func TestNew_UnknownRoute(t *testing.T) {
 		TrustedProxies: nil,
 		Health:         handler.NewHealthHandler(nil),
 		Product:        handler.NewProductHandler(nil),
+		Reservation:    handler.NewReservationHandler(nil),
 	})
 
 	if err != nil {
@@ -93,6 +96,7 @@ func TestNew_InvalidTrustedProxy(t *testing.T) {
 		TrustedProxies: []string{"invalid"},
 		Health:         handler.NewHealthHandler(nil),
 		Product:        handler.NewProductHandler(nil),
+		Reservation:    handler.NewReservationHandler(nil),
 	})
 
 	if err == nil {
@@ -122,6 +126,7 @@ func TestNew_SetsRequestIDHeader(t *testing.T) {
 		TrustedProxies: nil,
 		Health:         handler.NewHealthHandler(nil),
 		Product:        handler.NewProductHandler(nil),
+		Reservation:    handler.NewReservationHandler(nil),
 	})
 
 	if err != nil {
@@ -139,8 +144,9 @@ func TestNew_SetsRequestIDHeader(t *testing.T) {
 
 func TestNew_PanicResponse500(t *testing.T) {
 	r, err := New(Options{
-		Health:  handler.NewHealthHandler(nil),
-		Product: handler.NewProductHandler(nil),
+		Health:      handler.NewHealthHandler(nil),
+		Product:     handler.NewProductHandler(nil),
+		Reservation: handler.NewReservationHandler(nil),
 	})
 
 	if err != nil {
@@ -187,6 +193,7 @@ func TestNew_NilProduct(t *testing.T) {
 		TrustedProxies: nil,
 		Product:        nil,
 		Health:         handler.NewHealthHandler(nil),
+		Reservation:    handler.NewReservationHandler(nil),
 	})
 
 	if err == nil {
@@ -194,6 +201,25 @@ func TestNew_NilProduct(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "product handler") {
 		t.Errorf("New() error = %v, want mention of product handler", err)
+	}
+	if r != nil {
+		t.Errorf("New() router = %v, want nil", r)
+	}
+}
+
+func TestNew_NilReservation(t *testing.T) {
+	r, err := New(Options{
+		TrustedProxies: nil,
+		Reservation:    nil,
+		Health:         handler.NewHealthHandler(nil),
+		Product:        handler.NewProductHandler(nil),
+	})
+
+	if err == nil {
+		t.Fatal("New() error = nil, want error for nil reservation handler")
+	}
+	if !strings.Contains(err.Error(), "reservation handler") {
+		t.Errorf("New() error = %v, want mention of reservation handler", err)
 	}
 	if r != nil {
 		t.Errorf("New() router = %v, want nil", r)

@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/de2z/booking-api/core/config"
 	"github.com/de2z/booking-api/core/database"
@@ -15,9 +16,12 @@ import (
 	"github.com/de2z/booking-api/core/logger"
 	"github.com/de2z/booking-api/internal/handler"
 	"github.com/de2z/booking-api/internal/product"
+	"github.com/de2z/booking-api/internal/reservation"
 	"github.com/de2z/booking-api/internal/router"
 	"github.com/gin-gonic/gin"
 )
+
+const reservationTTL = 24 * time.Hour
 
 func main() {
 
@@ -71,15 +75,22 @@ func run() error {
 
 	log.Info("database connected", "host", cfg.DB.Host, "name", cfg.DB.Name)
 
+	// health
 	handlerHealth := handler.NewHealthHandler(pool)
+	// product
 	repoProduct := product.NewRepository(pool)
 	svcProduct := product.NewService(repoProduct)
 	handlerProduct := handler.NewProductHandler(svcProduct)
+	// reservation
+	repoReservation := reservation.NewRepository(pool)
+	svcReservation := reservation.NewService(repoReservation, reservationTTL)
+	handlerReservation := handler.NewReservationHandler(svcReservation)
 
 	r, err := router.New(router.Options{
 		TrustedProxies: cfg.HTTP.TrustedProxies,
 		Health:         handlerHealth,
 		Product:        handlerProduct,
+		Reservation:    handlerReservation,
 		Logger:         log,
 	})
 
