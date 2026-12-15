@@ -17,3 +17,4 @@ type Product struct {
 
 var ErrNotFound = errors.New("product not found")
 var ErrDuplicateSKU = errors.New("sku number already exists")
+var ErrInvalidInput = errors.New("invalid input")
