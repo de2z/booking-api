@@ -56,6 +56,8 @@ func New(opts Options) (*gin.Engine, error) {
 	// reservation
 	resvRoute := route.Group("/reservations")
 	resvRoute.POST("", opts.Reservation.Create)
+	resvRoute.POST("/:id/pickup", opts.Reservation.Pickup)
+	resvRoute.POST("/:id/cancel", opts.Reservation.Cancel)
 
 	err := route.SetTrustedProxies(opts.TrustedProxies)
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strconv"
 
 	"github.com/de2z/booking-api/core/response"
 	"github.com/de2z/booking-api/internal/reservation"
@@ -14,6 +15,8 @@ import (
 
 type ReservationService interface {
 	Create(ctx context.Context, in reservation.CreateInput) (reservation.Reservation, error)
+	Pickup(ctx context.Context, id int64) (reservation.Reservation, error)
+	Cancel(ctx context.Context, id int64) (reservation.Reservation, error)
 }
 
 type ReservationHandler struct {
@@ -27,6 +30,7 @@ func NewReservationHandler(svc ReservationService) *ReservationHandler {
 }
 
 const CodeInsufficientStock = "insufficient_stock"
+const CodeInvalidState = "invalid_state"
 
 func writeReservationError(c *gin.Context, err error) {
 	if errors.Is(err, reservation.ErrInsufficientStock) {
@@ -37,6 +41,12 @@ func writeReservationError(c *gin.Context, err error) {
 		return
 	} else if errors.Is(err, reservation.ErrProductNotFound) {
 		respond.Error(c, http.StatusNotFound, response.CodeNotFound, "product not found")
+		return
+	} else if errors.Is(err, reservation.ErrInvalidState) {
+		respond.Error(c, http.StatusConflict, CodeInvalidState, "reservation is not pending")
+		return
+	} else if errors.Is(err, reservation.ErrNotFound) {
+		respond.Error(c, http.StatusNotFound, response.CodeNotFound, "reservation not found")
 		return
 	} else {
 		respond.Error(c, http.StatusInternalServerError, response.CodeInternal, "internal server error")
@@ -62,4 +72,40 @@ func (h *ReservationHandler) Create(c *gin.Context) {
 	}
 
 	respond.OK(c, http.StatusCreated, created)
+}
+
+func (h *ReservationHandler) Pickup(c *gin.Context) {
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+
+	if err != nil {
+		respond.Error(c, http.StatusBadRequest, response.CodeBadRequest, "invalid reservation id")
+		return
+	}
+
+	resv, err := h.svc.Pickup(c.Request.Context(), id)
+
+	if err != nil {
+		writeReservationError(c, err)
+		return
+	}
+
+	respond.OK(c, http.StatusOK, resv)
+}
+
+func (h *ReservationHandler) Cancel(c *gin.Context) {
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+
+	if err != nil {
+		respond.Error(c, http.StatusBadRequest, response.CodeBadRequest, "invalid reservation id")
+		return
+	}
+
+	resv, err := h.svc.Cancel(c.Request.Context(), id)
+
+	if err != nil {
+		writeReservationError(c, err)
+		return
+	}
+
+	respond.OK(c, http.StatusOK, resv)
 }

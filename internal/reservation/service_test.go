@@ -12,6 +12,8 @@ type fakeStore struct {
 	created     Reservation
 	createCalls int
 	err         error
+	gotID       int64
+	calls       int
 }
 
 func (f *fakeStore) Create(ctx context.Context, p Reservation) (Reservation, error) {
@@ -19,6 +21,18 @@ func (f *fakeStore) Create(ctx context.Context, p Reservation) (Reservation, err
 	f.created = p
 	p.ID = 1
 	return p, f.err
+}
+
+func (f *fakeStore) Pickup(ctx context.Context, id int64) (Reservation, error) {
+	f.gotID = id
+	f.calls++
+	return Reservation{ID: id}, f.err
+}
+
+func (f *fakeStore) Cancel(ctx context.Context, id int64) (Reservation, error) {
+	f.gotID = id
+	f.calls++
+	return Reservation{ID: id}, f.err
 }
 
 func TestService_Create_Invalid(t *testing.T) {
@@ -118,4 +132,97 @@ func TestService_Create_StoreError(t *testing.T) {
 		t.Errorf("error = %v, want = %v", err, ErrInsufficientStock)
 	}
 
+}
+
+func TestService_Pickup_InvalidID(t *testing.T) {
+	store := &fakeStore{}
+	svc := NewService(store, 30*time.Minute)
+
+	_, err := svc.Pickup(t.Context(), 0)
+
+	if err == nil {
+		t.Fatalf("Pickup error = nil, want error")
+	}
+
+	if !errors.Is(err, ErrInvalidInput) {
+		t.Errorf("error = %v, want = %v", err, ErrInvalidInput)
+	}
+
+	if store.calls != 0 {
+		t.Errorf("store.calls = %d, want = 0", store.calls)
+	}
+}
+
+func TestService_Pickup_ValidID(t *testing.T) {
+	store := &fakeStore{}
+	svc := NewService(store, 30*time.Minute)
+	_, err := svc.Pickup(t.Context(), 7)
+
+	if err != nil {
+		t.Fatalf("Pickup error = %v", err)
+	}
+
+	if store.gotID != 7 {
+		t.Errorf("store.gotID = %d, want = 7", store.gotID)
+	}
+}
+
+func TestService_Pickup_StoreError(t *testing.T) {
+	store := &fakeStore{err: ErrInvalidState}
+	svc := NewService(store, 30*time.Minute)
+	_, err := svc.Pickup(t.Context(), 7)
+
+	if err == nil {
+		t.Fatalf("Pickup error = nil, want error")
+	}
+
+	if !errors.Is(err, ErrInvalidState) {
+		t.Errorf("error = %v, want = %v", err, ErrInvalidState)
+	}
+}
+
+func TestService_Cancel_InvalidID(t *testing.T) {
+	store := &fakeStore{}
+	svc := NewService(store, 30*time.Minute)
+	_, err := svc.Cancel(t.Context(), 0)
+
+	if err == nil {
+		t.Fatalf("Cancel error = nil, want error")
+	}
+
+	if !errors.Is(err, ErrInvalidInput) {
+		t.Errorf("error = %v, want = %v", err, ErrInvalidInput)
+	}
+
+	if store.calls != 0 {
+		t.Errorf("store.calls = %d, want = 0", store.calls)
+	}
+}
+
+func TestService_Cancel_ValidID(t *testing.T) {
+	store := &fakeStore{}
+	svc := NewService(store, 30*time.Minute)
+	_, err := svc.Cancel(t.Context(), 7)
+
+	if err != nil {
+		t.Fatalf("Cancel error = %v", err)
+	}
+
+	if store.gotID != 7 {
+		t.Errorf("store.gotID = %d, want = 7", store.gotID)
+	}
+}
+
+func TestService_Cancel_StoreError(t *testing.T) {
+	store := &fakeStore{err: ErrInvalidState}
+	svc := NewService(store, 30*time.Minute)
+	_, err := svc.Cancel(t.Context(), 7)
+
+	if err == nil {
+		t.Fatalf("Cancel error = nil, want error")
+	}
+
+	if !errors.Is(err, ErrInvalidState) {
+		t.Errorf("error = %v, want = %v", err, ErrInvalidState)
+	}
 }

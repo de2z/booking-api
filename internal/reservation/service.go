@@ -9,6 +9,8 @@ import (
 
 type Store interface {
 	Create(ctx context.Context, in Reservation) (Reservation, error)
+	Pickup(ctx context.Context, id int64) (Reservation, error)
+	Cancel(ctx context.Context, id int64) (Reservation, error)
 }
 
 type CreateInput struct {
@@ -59,4 +61,20 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (Reservation, erro
 	}
 
 	return s.store.Create(ctx, inResv)
+}
+
+func (s *Service) Pickup(ctx context.Context, id int64) (Reservation, error) {
+	if id <= 0 {
+		return Reservation{}, fmt.Errorf("%w: id must be at least 1", ErrInvalidInput)
+	}
+
+	return s.store.Pickup(ctx, id)
+}
+
+func (s *Service) Cancel(ctx context.Context, id int64) (Reservation, error) {
+	if id <= 0 {
+		return Reservation{}, fmt.Errorf("%w: id must be at least 1", ErrInvalidInput)
+	}
+
+	return s.store.Cancel(ctx, id)
 }

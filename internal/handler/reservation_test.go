@@ -18,6 +18,8 @@ import (
 const reservationsURL = "/reservations"
 
 type fakeReservationService struct {
+	gotMethod   string
+	gotID       int64
 	reservation reservation.Reservation
 	err         error
 }
@@ -26,11 +28,25 @@ func (f *fakeReservationService) Create(ctx context.Context, in reservation.Crea
 	return f.reservation, f.err
 }
 
+func (f *fakeReservationService) Pickup(ctx context.Context, id int64) (reservation.Reservation, error) {
+	f.gotID = id
+	f.gotMethod = "pickup"
+	return f.reservation, f.err
+}
+
+func (f *fakeReservationService) Cancel(ctx context.Context, id int64) (reservation.Reservation, error) {
+	f.gotID = id
+	f.gotMethod = "cancel"
+	return f.reservation, f.err
+}
+
 func newReservationRouter(svc ReservationService) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	h := NewReservationHandler(svc)
 	r := gin.New()
 	r.POST(reservationsURL, h.Create)
+	r.POST(reservationsURL+"/:id/pickup", h.Pickup)
+	r.POST(reservationsURL+"/:id/cancel", h.Cancel)
 	return r
 }
 
@@ -247,5 +263,84 @@ func TestReservation_Create_Valid(t *testing.T) {
 
 	if res.Data.ID != 1 {
 		t.Errorf("id = %d, want = %d", res.Data.ID, 1)
+	}
+}
+
+func TestReservationHandler_Transition(t *testing.T) {
+	tests := []struct {
+		name       string
+		path       string
+		fakeErr    error
+		wantStatus int
+		wantCode   string
+		wantMethod string
+	}{
+		{"pickup ok", reservationsURL + "/7/pickup", nil, http.StatusOK, "", "pickup"},
+		{"pickup invalid id", reservationsURL + "/abc/pickup", nil, http.StatusBadRequest, response.CodeBadRequest, ""},
+		{"pickup not found", reservationsURL + "/7/pickup", reservation.ErrNotFound, http.StatusNotFound, response.CodeNotFound, "pickup"},
+		{"pickup invalid state", reservationsURL + "/7/pickup", reservation.ErrInvalidState, http.StatusConflict, CodeInvalidState, "pickup"},
+		{"pickup internal (500)", reservationsURL + "/7/pickup", errors.New("db exploded"), http.StatusInternalServerError, response.CodeInternal, "pickup"},
+
+		{"cancel ok", reservationsURL + "/7/cancel", nil, http.StatusOK, "", "cancel"},
+		{"cancel invalid id", reservationsURL + "/abc/cancel", nil, http.StatusBadRequest, response.CodeBadRequest, ""},
+		{"cancel not found", reservationsURL + "/7/cancel", reservation.ErrNotFound, http.StatusNotFound, response.CodeNotFound, "cancel"},
+		{"cancel invalid state", reservationsURL + "/7/cancel", reservation.ErrInvalidState, http.StatusConflict, CodeInvalidState, "cancel"},
+		{"cancel internal (500)", reservationsURL + "/7/cancel", errors.New("db exploded"), http.StatusInternalServerError, response.CodeInternal, "cancel"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			svc := &fakeReservationService{
+				reservation: reservation.Reservation{ID: 7},
+				err:         test.fakeErr,
+			}
+			r := newReservationRouter(svc)
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, test.path, nil))
+
+			if test.wantMethod == "" && svc.gotMethod != "" {
+				t.Errorf("want method empty, got method = %s", svc.gotMethod)
+			}
+
+			if test.wantMethod != "" && svc.gotMethod != test.wantMethod {
+				t.Errorf("wantMethod = %s, got = %s", test.wantMethod, svc.gotMethod)
+			}
+
+			if w.Code != test.wantStatus {
+				t.Errorf("status = %d, want = %d", w.Code, test.wantStatus)
+			}
+
+			var res struct {
+				Data  reservation.Reservation `json:"data"`
+				Error *response.Error         `json:"error"`
+			}
+
+			if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil {
+				t.Fatalf("json.Unmarshal() error = %v, body = %s", err, w.Body.String())
+			}
+
+			if test.wantCode == "" {
+				if res.Error != nil {
+					t.Fatalf("error = %v, want no error", res.Error)
+				}
+
+				if svc.gotID != 7 {
+					t.Errorf("svc.gotID = %d, want = 7", svc.gotID)
+				}
+			} else {
+				if res.Error == nil {
+					t.Fatalf("error = nil, want error")
+				}
+
+				if res.Error.Code != test.wantCode {
+					t.Errorf("code = %q, want = %q", res.Error.Code, test.wantCode)
+				}
+
+				if w.Code == http.StatusInternalServerError && strings.Contains(w.Body.String(), "db exploded") {
+					t.Errorf("internal error leaked to client: %q", res.Error.Message)
+				}
+			}
+
+		})
 	}
 }
