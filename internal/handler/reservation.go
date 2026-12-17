@@ -55,6 +55,19 @@ func writeReservationError(c *gin.Context, err error) {
 	}
 }
 
+// Create godoc
+//
+//	@Summary	Create a reservation
+//	@Tags		reservations
+//	@Accept		json
+//	@Produce	json
+//	@Param		body			body		reservation.CreateInput	true	"Reservation to create"
+//	@Success	201				{object}	response.Body{data=reservation.Reservation}
+//	@Failure	400				{object}	response.Body{error=response.Error}	"invalid body or validation error"
+//	@Failure	404				{object}	response.Body{error=response.Error}	"product not found"
+//	@Failure	409				{object}	response.Body{error=response.Error}	"insufficient stock"
+//	@Failure	500				{object}	response.Body{error=response.Error}
+//	@Router		/reservations	[post]
 func (h *ReservationHandler) Create(c *gin.Context) {
 	var in reservation.CreateInput
 	err := c.ShouldBindJSON(&in)
@@ -74,6 +87,18 @@ func (h *ReservationHandler) Create(c *gin.Context) {
 	respond.OK(c, http.StatusCreated, created)
 }
 
+// Pickup godoc
+//
+//	@Summary	Pickup a reservation
+//	@Tags		reservations
+//	@Produce	json
+//	@Param		id							path		int	true	"Reservation ID"
+//	@Success	200							{object}	response.Body{data=reservation.Reservation}
+//	@Failure	400							{object}	response.Body{error=response.Error}	"invalid reservation ID"
+//	@Failure	404							{object}	response.Body{error=response.Error}	"reservation not found"
+//	@Failure	409							{object}	response.Body{error=response.Error}	"invalid state"
+//	@Failure	500							{object}	response.Body{error=response.Error}
+//	@Router		/reservations/{id}/pickup	[post]
 func (h *ReservationHandler) Pickup(c *gin.Context) {
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 
@@ -92,6 +117,18 @@ func (h *ReservationHandler) Pickup(c *gin.Context) {
 	respond.OK(c, http.StatusOK, resv)
 }
 
+// Cancel godoc
+//
+//	@Summary	Cancel a reservation
+//	@Tags		reservations
+//	@Produce	json
+//	@Param		id							path		int	true	"Reservation ID"
+//	@Success	200							{object}	response.Body{data=reservation.Reservation}
+//	@Failure	400							{object}	response.Body{error=response.Error}	"invalid reservation ID"
+//	@Failure	404							{object}	response.Body{error=response.Error}	"reservation not found"
+//	@Failure	409							{object}	response.Body{error=response.Error}	"invalid state"
+//	@Failure	500							{object}	response.Body{error=response.Error}
+//	@Router		/reservations/{id}/cancel	[post]
 func (h *ReservationHandler) Cancel(c *gin.Context) {
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 

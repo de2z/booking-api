@@ -48,4 +48,8 @@ lint:
 docker-build:
 	docker build -t booking-api:dev .
 
-.PHONY: run build test vet tidy up db-up db-down migrate-status migrate-up migrate-down migrate-create lint docker-build
+swag:
+	swag fmt
+	swag init -g cmd/api/main.go -o docs
+
+.PHONY: run build test vet tidy up db-up db-down migrate-status migrate-up migrate-down migrate-create lint docker-build swag

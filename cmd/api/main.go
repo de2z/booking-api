@@ -10,6 +10,8 @@ import (
 	"syscall"
 	"time"
 
+	_ "github.com/de2z/booking-api/docs"
+
 	"github.com/de2z/booking-api/core/config"
 	"github.com/de2z/booking-api/core/database"
 	"github.com/de2z/booking-api/core/httpserver"
@@ -28,6 +30,10 @@ const (
 	expiryBatch    = 100
 )
 
+// @title			booking-api
+// @version		1.0
+// @BasePath		/
+// @description	reservation API that prevents overselling under concurrent requests
 func main() {
 
 	if err := run(); err != nil {
@@ -103,6 +109,7 @@ func run() error {
 		Product:        handlerProduct,
 		Reservation:    handlerReservation,
 		Logger:         log,
+		Swagger:        cfg.App.Env == "development",
 	})
 
 	if err != nil {

@@ -10,6 +10,8 @@ import (
 	"github.com/de2z/booking-api/internal/middleware"
 	"github.com/de2z/booking-api/internal/respond"
 	"github.com/gin-gonic/gin"
+	swaggerFiles "github.com/swaggo/files"
+	ginSwagger "github.com/swaggo/gin-swagger"
 )
 
 type Options struct {
@@ -18,6 +20,7 @@ type Options struct {
 	Product        *handler.ProductHandler
 	Reservation    *handler.ReservationHandler
 	Logger         *slog.Logger
+	Swagger        bool
 }
 
 func New(opts Options) (*gin.Engine, error) {
@@ -38,6 +41,10 @@ func New(opts Options) (*gin.Engine, error) {
 	route.Use(middleware.RequestID(), middleware.Logger(opts.Logger, "/healthz", "/readyz"), gin.CustomRecovery(func(c *gin.Context, err any) {
 		respond.Error(c, http.StatusInternalServerError, response.CodeInternal, "internal server error")
 	}))
+
+	if opts.Swagger {
+		route.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
+	}
 
 	route.NoRoute(func(c *gin.Context) {
 		respond.Error(c, http.StatusNotFound, response.CodeNotFound, "route not found")

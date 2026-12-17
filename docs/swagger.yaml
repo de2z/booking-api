@@ -1,0 +1,390 @@
+basePath: /
+definitions:
+  product.CreateInput:
+    properties:
+      name:
+        type: string
+      price:
+        type: integer
+      sku:
+        type: string
+      stock:
+        type: integer
+    type: object
+  product.Product:
+    properties:
+      created_at:
+        type: string
+      id:
+        type: integer
+      name:
+        type: string
+      price:
+        type: integer
+      sku:
+        type: string
+      stock:
+        type: integer
+      updated_at:
+        type: string
+    type: object
+  reservation.CreateInput:
+    properties:
+      customer_name:
+        type: string
+      product_id:
+        type: integer
+      quantity:
+        type: integer
+    type: object
+  reservation.Reservation:
+    properties:
+      created_at:
+        type: string
+      customer_name:
+        type: string
+      expires_at:
+        type: string
+      id:
+        type: integer
+      product_id:
+        type: integer
+      quantity:
+        type: integer
+      status:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  response.Body:
+    properties:
+      data: {}
+      error:
+        $ref: '#/definitions/response.Error'
+    type: object
+  response.Error:
+    properties:
+      code:
+        type: string
+      message:
+        type: string
+      request_id:
+        type: string
+    type: object
+info:
+  contact: {}
+  description: reservation API that prevents overselling under concurrent requests
+  title: booking-api
+  version: "1.0"
+paths:
+  /products:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/product.Product'
+                  type: array
+              type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                error:
+                  $ref: '#/definitions/response.Error'
+              type: object
+      summary: List products
+      tags:
+      - products
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Product to create
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/product.CreateInput'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/product.Product'
+              type: object
+        "400":
+          description: invalid body or validation error
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                error:
+                  $ref: '#/definitions/response.Error'
+              type: object
+        "409":
+          description: duplicate sku
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                error:
+                  $ref: '#/definitions/response.Error'
+              type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                error:
+                  $ref: '#/definitions/response.Error'
+              type: object
+      summary: Create a product
+      tags:
+      - products
+  /products/{id}:
+    get:
+      parameters:
+      - description: Product ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/product.Product'
+              type: object
+        "400":
+          description: invalid product id
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                error:
+                  $ref: '#/definitions/response.Error'
+              type: object
+        "404":
+          description: product not found
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                error:
+                  $ref: '#/definitions/response.Error'
+              type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                error:
+                  $ref: '#/definitions/response.Error'
+              type: object
+      summary: Get a product
+      tags:
+      - products
+  /reservations:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Reservation to create
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/reservation.CreateInput'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/reservation.Reservation'
+              type: object
+        "400":
+          description: invalid body or validation error
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                error:
+                  $ref: '#/definitions/response.Error'
+              type: object
+        "404":
+          description: product not found
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                error:
+                  $ref: '#/definitions/response.Error'
+              type: object
+        "409":
+          description: insufficient stock
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                error:
+                  $ref: '#/definitions/response.Error'
+              type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                error:
+                  $ref: '#/definitions/response.Error'
+              type: object
+      summary: Create a reservation
+      tags:
+      - reservations
+  /reservations/{id}/cancel:
+    post:
+      parameters:
+      - description: Reservation ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/reservation.Reservation'
+              type: object
+        "400":
+          description: invalid reservation ID
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                error:
+                  $ref: '#/definitions/response.Error'
+              type: object
+        "404":
+          description: reservation not found
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                error:
+                  $ref: '#/definitions/response.Error'
+              type: object
+        "409":
+          description: invalid state
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                error:
+                  $ref: '#/definitions/response.Error'
+              type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                error:
+                  $ref: '#/definitions/response.Error'
+              type: object
+      summary: Cancel a reservation
+      tags:
+      - reservations
+  /reservations/{id}/pickup:
+    post:
+      parameters:
+      - description: Reservation ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/reservation.Reservation'
+              type: object
+        "400":
+          description: invalid reservation ID
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                error:
+                  $ref: '#/definitions/response.Error'
+              type: object
+        "404":
+          description: reservation not found
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                error:
+                  $ref: '#/definitions/response.Error'
+              type: object
+        "409":
+          description: invalid state
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                error:
+                  $ref: '#/definitions/response.Error'
+              type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                error:
+                  $ref: '#/definitions/response.Error'
+              type: object
+      summary: Pickup a reservation
+      tags:
+      - reservations
+swagger: "2.0"

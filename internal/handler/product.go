@@ -44,6 +44,18 @@ func writeProductError(c *gin.Context, err error) {
 	}
 }
 
+// Create godoc
+//
+//	@Summary	Create a product
+//	@Tags		products
+//	@Accept		json
+//	@Produce	json
+//	@Param		body		body		product.CreateInput	true	"Product to create"
+//	@Success	201			{object}	response.Body{data=product.Product}
+//	@Failure	400			{object}	response.Body{error=response.Error}	"invalid body or validation error"
+//	@Failure	409			{object}	response.Body{error=response.Error}	"duplicate sku"
+//	@Failure	500			{object}	response.Body{error=response.Error}
+//	@Router		/products	[post]
 func (h *ProductHandler) Create(c *gin.Context) {
 	var in product.CreateInput
 
@@ -63,6 +75,17 @@ func (h *ProductHandler) Create(c *gin.Context) {
 	respond.OK(c, http.StatusCreated, created)
 }
 
+// GetByID godoc
+//
+//	@Summary	Get a product
+//	@Tags		products
+//	@Produce	json
+//	@Param		id				path		int	true	"Product ID"
+//	@Success	200				{object}	response.Body{data=product.Product}
+//	@Failure	400				{object}	response.Body{error=response.Error}	"invalid product id"
+//	@Failure	404				{object}	response.Body{error=response.Error}	"product not found"
+//	@Failure	500				{object}	response.Body{error=response.Error}
+//	@Router		/products/{id}	[get]
 func (h *ProductHandler) GetByID(c *gin.Context) {
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 
@@ -81,6 +104,14 @@ func (h *ProductHandler) GetByID(c *gin.Context) {
 	respond.OK(c, http.StatusOK, p)
 }
 
+// List godoc
+//
+//	@Summary	List products
+//	@Tags		products
+//	@Produce	json
+//	@Success	200			{object}	response.Body{data=[]product.Product}
+//	@Failure	500			{object}	response.Body{error=response.Error}
+//	@Router		/products	[get]
 func (h *ProductHandler) List(c *gin.Context) {
 	p, err := h.svc.List(c.Request.Context())
 

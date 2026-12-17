@@ -225,3 +225,51 @@ func TestNew_NilReservation(t *testing.T) {
 		t.Errorf("New() router = %v, want nil", r)
 	}
 }
+
+func TestNew_Swagger_Enabled(t *testing.T) {
+	r, err := New(Options{
+		TrustedProxies: nil,
+		Reservation:    handler.NewReservationHandler(nil),
+		Health:         handler.NewHealthHandler(nil),
+		Product:        handler.NewProductHandler(nil),
+		Swagger:        true,
+	})
+
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+
+	w := httptest.NewRecorder()
+
+	req := httptest.NewRequest("GET", "/swagger/index.html", nil)
+
+	r.ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Errorf("code = %d, want = 200", w.Code)
+	}
+}
+
+func TestNew_Swagger_Disabled(t *testing.T) {
+	r, err := New(Options{
+		TrustedProxies: nil,
+		Reservation:    handler.NewReservationHandler(nil),
+		Health:         handler.NewHealthHandler(nil),
+		Product:        handler.NewProductHandler(nil),
+		Swagger:        false,
+	})
+
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+
+	w := httptest.NewRecorder()
+
+	req := httptest.NewRequest("GET", "/swagger/index.html", nil)
+
+	r.ServeHTTP(w, req)
+
+	if w.Code != http.StatusNotFound {
+		t.Errorf("code = %d, want = 404", w.Code)
+	}
+}
