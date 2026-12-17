@@ -91,6 +91,41 @@ func TestNew_UnknownRoute(t *testing.T) {
 
 }
 
+func TestNew_MethodNotAllowed(t *testing.T) {
+	r, err := New(Options{
+		TrustedProxies: nil,
+		Health:         handler.NewHealthHandler(nil),
+		Product:        handler.NewProductHandler(nil),
+		Reservation:    handler.NewReservationHandler(nil),
+	})
+
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+
+	w := httptest.NewRecorder()
+
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodPut, "/healthz", nil))
+
+	if w.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("PUT /healthz status = %d, want = %d", w.Code, http.StatusMethodNotAllowed)
+	}
+
+	if allow := w.Header().Get("Allow"); !strings.Contains(allow, http.MethodGet) {
+		t.Errorf("Allow header = %q, want it to contain %q", allow, http.MethodGet)
+	}
+
+	var res response.Body
+
+	if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil {
+		t.Fatalf("json.Unmarshal(), err = %v", err)
+	}
+
+	if res.Error == nil || res.Error.Code != response.CodeMethodNotAllowed {
+		t.Errorf("error = %+v, want code %q", res.Error, response.CodeMethodNotAllowed)
+	}
+}
+
 func TestNew_InvalidTrustedProxy(t *testing.T) {
 	_, err := New(Options{
 		TrustedProxies: []string{"invalid"},

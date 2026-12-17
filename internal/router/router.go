@@ -46,6 +46,14 @@ func New(opts Options) (*gin.Engine, error) {
 		route.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 	}
 
+	// Without this, a known path with the wrong method (e.g. PUT /healthz)
+	// falls through to NoRoute and returns 404 instead of 405.
+	route.HandleMethodNotAllowed = true
+
+	route.NoMethod(func(c *gin.Context) {
+		respond.Error(c, http.StatusMethodNotAllowed, response.CodeMethodNotAllowed, "method not allowed")
+	})
+
 	route.NoRoute(func(c *gin.Context) {
 		respond.Error(c, http.StatusNotFound, response.CodeNotFound, "route not found")
 	})
