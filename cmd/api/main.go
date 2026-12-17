@@ -18,10 +18,15 @@ import (
 	"github.com/de2z/booking-api/internal/product"
 	"github.com/de2z/booking-api/internal/reservation"
 	"github.com/de2z/booking-api/internal/router"
+	"github.com/de2z/booking-api/internal/worker"
 	"github.com/gin-gonic/gin"
 )
 
-const reservationTTL = 24 * time.Hour
+const (
+	reservationTTL = 24 * time.Hour
+	expiryInterval = time.Minute
+	expiryBatch    = 100
+)
 
 func main() {
 
@@ -86,6 +91,12 @@ func run() error {
 	svcReservation := reservation.NewService(repoReservation, reservationTTL)
 	handlerReservation := handler.NewReservationHandler(svcReservation)
 
+	// worker
+	expiry, err := worker.NewExpiry(repoReservation, expiryInterval, expiryBatch, log)
+	if err != nil {
+		return fmt.Errorf("build expiry worker: %w", err)
+	}
+
 	r, err := router.New(router.Options{
 		TrustedProxies: cfg.HTTP.TrustedProxies,
 		Health:         handlerHealth,
@@ -113,6 +124,20 @@ func run() error {
 		OnShutdown:        handlerHealth.MarkShuttingDown,
 	})
 
-	return srv.Run(ctx)
+	workerCtx, cancel := context.WithCancel(ctx)
+	workerDone := make(chan struct{})
+
+	go func() {
+		expiry.Run(workerCtx)
+		close(workerDone)
+	}()
+
+	err = srv.Run(ctx)
+
+	cancel()
+
+	<-workerDone
+
+	return err
 
 }
