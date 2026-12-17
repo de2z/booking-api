@@ -92,6 +92,18 @@ func seedReservation(t *testing.T, repo *Repository, productID int64, qty int, e
 	return resv
 }
 
+func statusOf(t *testing.T, repo *Repository, id int64) string {
+	t.Helper()
+	var status string
+	err := repo.db.QueryRow(t.Context(), "SELECT status FROM reservations WHERE id = $1", id).Scan(&status)
+
+	if err != nil {
+		t.Fatalf("status of: %v", err)
+	}
+
+	return status
+}
+
 func TestRepository_Create_OK(t *testing.T) {
 	repo := newTestRepo(t)
 	productID := seedProduct(t, repo, 10)
@@ -450,5 +462,152 @@ func TestRepository_Cancel_Concurrent(t *testing.T) {
 
 	if stockP != 10 {
 		t.Errorf("stock = %d, want = 10", stockP)
+	}
+}
+
+func TestRepository_ExpireDue_OnlyDue(t *testing.T) {
+	repo := newTestRepo(t)
+	productID := seedProduct(t, repo, 10)
+
+	due := seedReservation(t, repo, productID, 2, time.Now().Add(-time.Minute))
+	notDue := seedReservation(t, repo, productID, 3, time.Now().Add(time.Hour))
+
+	n, err := repo.ExpireDue(t.Context(), 100)
+
+	if err != nil {
+		t.Fatalf("ExpiredDue error = %v", err)
+	}
+
+	if n != 1 {
+		t.Errorf("expired = %d, want = 1", n)
+	}
+
+	if got := statusOf(t, repo, due.ID); got != StatusExpired {
+		t.Errorf("status = %q, want = expired", got)
+	}
+
+	if got := statusOf(t, repo, notDue.ID); got != StatusPending {
+		t.Errorf("status = %q, want = pending", got)
+	}
+
+	if got := stockOf(t, repo, productID); got != 7 {
+		t.Errorf("stock = %d, want = 7", got)
+	}
+}
+
+func TestRepository_ExpireDue_SkipsNonPending(t *testing.T) {
+	repo := newTestRepo(t)
+	productID := seedProduct(t, repo, 10)
+
+	notDue := seedReservation(t, repo, productID, 2, time.Now().Add(-time.Minute))
+
+	_, err := repo.Cancel(t.Context(), notDue.ID)
+
+	if err != nil {
+		t.Fatalf("cancel error = %v", err)
+	}
+
+	n, err := repo.ExpireDue(t.Context(), 100)
+
+	if err != nil {
+		t.Fatalf("Expire Due error = %v", err)
+	}
+
+	if n != 0 {
+		t.Errorf("n = %d, want = 0", n)
+	}
+	statusP := statusOf(t, repo, notDue.ID)
+	if statusP != StatusCancelled {
+		t.Errorf("status = %s, want = %s", statusP, StatusCancelled)
+	}
+
+	stockP := stockOf(t, repo, productID)
+
+	if stockP != 10 {
+		t.Errorf("stock = %d, want 10", stockP)
+	}
+}
+
+func TestRepository_ExpireDue_Limit(t *testing.T) {
+	repo := newTestRepo(t)
+	productID := seedProduct(t, repo, 10)
+	res := []int{}
+
+	for range 5 {
+		_ = seedReservation(t, repo, productID, 2, time.Now().Add(-time.Hour))
+	}
+
+	for range 4 {
+		n, err := repo.ExpireDue(t.Context(), 2)
+		if err != nil {
+			t.Errorf("Expire Due error = %v", err)
+		}
+		res = append(res, n)
+	}
+
+	for i, nc := range []int{2, 2, 1, 0} {
+		if nc != res[i] {
+			t.Errorf("got = %d, want = %d", res[i], nc)
+		}
+	}
+}
+
+func TestRepository_ExpireDue_Nothing(t *testing.T) {
+	repo := newTestRepo(t)
+
+	n, err := repo.ExpireDue(t.Context(), 100)
+
+	if err != nil {
+		t.Fatalf("error got %v", err)
+	}
+
+	if n != 0 {
+		t.Errorf("n = %d, want = 0", n)
+	}
+}
+
+func TestRepository_ExpireDue_Concurrent(t *testing.T) {
+	repo := newTestRepo(t)
+	stock := 100
+	workers := 10
+	productID := seedProduct(t, repo, stock)
+
+	for range 100 {
+		seedReservation(t, repo, productID, 1, time.Now().Add(-1*time.Minute))
+	}
+
+	var wg sync.WaitGroup
+	var total atomic.Int32
+
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+
+			for {
+				n, err := repo.ExpireDue(t.Context(), 4)
+				if err != nil {
+					t.Errorf("Expire Due error = %v", err)
+					return
+				}
+				if n == 0 {
+					return
+				} else {
+					total.Add(int32(n))
+				}
+			}
+
+		}()
+	}
+	wg.Wait()
+
+	if total.Load() != 100 {
+		t.Errorf("total = %d, want 100", total.Load())
+	}
+
+	stockP := stockOf(t, repo, productID)
+
+	if stockP != 100 {
+		t.Errorf("stock = %d, want 100", stockP)
 	}
 }

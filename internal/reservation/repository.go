@@ -138,3 +138,60 @@ func (r *Repository) Cancel(ctx context.Context, id int64) (Reservation, error) 
 
 	return resv, nil
 }
+
+func (r *Repository) ExpireDue(ctx context.Context, limit int) (int, error) {
+	tx, err := r.db.Begin(ctx)
+
+	if err != nil {
+		return 0, fmt.Errorf("begin: %w", err)
+	}
+
+	defer func() { _ = tx.Rollback(ctx) }()
+	type released struct {
+		productID int64
+		qty       int
+	}
+
+	rows, err := tx.Query(ctx, "UPDATE reservations SET status = 'expired', updated_at = NOW() WHERE id IN (SELECT id FROM reservations WHERE status = 'pending' AND expires_at <= NOW() ORDER BY expires_at LIMIT $1 FOR UPDATE SKIP LOCKED) RETURNING product_id, quantity", limit)
+
+	var releases []released
+
+	if err != nil {
+		return 0, fmt.Errorf("update: %w", err)
+	}
+
+	defer rows.Close()
+
+	for rows.Next() {
+		var res released
+
+		if err := rows.Scan(&res.productID, &res.qty); err != nil {
+			return 0, fmt.Errorf("scan: %w", err)
+		}
+
+		releases = append(releases, res)
+	}
+
+	if err := rows.Err(); err != nil {
+		return 0, fmt.Errorf("rows: %w", err)
+	}
+
+	rows.Close()
+
+	for _, res := range releases {
+		tag, err := tx.Exec(ctx, "UPDATE products SET stock = stock + $2, updated_at = NOW() WHERE id = $1", res.productID, res.qty)
+		if err != nil {
+			return 0, fmt.Errorf("update product: %w", err)
+		}
+
+		if tag.RowsAffected() != 1 {
+			return 0, fmt.Errorf("restock product: product %d not found", res.productID)
+		}
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return 0, fmt.Errorf("commit: %w", err)
+	}
+
+	return len(releases), nil
+}
